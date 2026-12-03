@@ -10,6 +10,11 @@ def get_mnist_dataloaders(
     seed: int = 42,
 ) -> dict[str, DataLoader]:
     """Load MNIST and create unlabeled, stratified labeled, and test DataLoaders."""
+    if labeled_per_class < 1:
+        raise ValueError("labeled_per_class must be at least 1")
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
+
     transform = transforms.Compose(
         [
             transforms.ToTensor(),
@@ -20,12 +25,19 @@ def get_mnist_dataloaders(
     train_dataset = datasets.MNIST(
         root=data_dir, train=True, download=True, transform=transform
     )
+    targets = np.asarray(train_dataset.targets)
+    class_counts = np.bincount(targets, minlength=10)
+    if np.any(class_counts[:10] <= labeled_per_class):
+        raise ValueError(
+            "labeled_per_class must leave at least one unlabeled example "
+            "in every digit class"
+        )
+
     test_dataset = datasets.MNIST(
         root=data_dir, train=False, download=True, transform=transform
     )
 
     rng = np.random.default_rng(seed)
-    targets = np.array(train_dataset.targets)
 
     labeled_indices: list[int] = []
     unlabeled_indices: list[int] = []
